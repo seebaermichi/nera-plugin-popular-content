@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/plugin-popular-content",
-    "version": "3.2.3",
+    "version": "3.3.0",
     "description": "A plugin for the Nera static site generator that collects the pages marked with a frontmatter key into ordered lists, with ready-made Pug templates for a popular list and teasers.",
     "main": "index.js",
     "type": "module",
@@ -62,11 +62,5 @@
         "husky": "^9.1.7",
         "pug": "^3.0.3",
         "vitest": "^5.0.0"
-    },
-    "nera-stan": {
-        "skip": {
-            "structure/changelog-format": "settled by the next step of the nera-stan migration",
-            "structure/readme-outline": "settled by the next step of the nera-stan migration"
-        }
     }
 }

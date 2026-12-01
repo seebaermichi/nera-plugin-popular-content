@@ -40,6 +40,14 @@ describe('config/popular-content.yaml', () => {
     })
 })
 
+describe('README.md', () => {
+    it('shows the shipped config file as it is', () => {
+        const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf-8')
+
+        expect(readme).toContain(`\`\`\`yaml\n${fs.readFileSync(shipped, 'utf-8')}\`\`\``)
+    })
+})
+
 describe('package.json files', () => {
     // index.js imports src/, so a tarball without it fails on import.
     it('ships the config, the entry point, src/ and the views with their bin', () => {
