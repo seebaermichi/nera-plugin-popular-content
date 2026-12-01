@@ -274,6 +274,27 @@ describe('the order of a list', () => {
         expect(orders(pagesData, 'desc')).toEqual(['Z a b c d'])
     })
 
+    // Pinned for the CHANGELOG of 3.3.0: `-`, `.` and the space sort before
+    // `/`, so a page stands before the pages of the folder with its name or
+    // the start of its name. Core reads the folder first, the order 3.2.3 kept.
+    it('puts a page before the pages of the folder that has its name or starts it', () => {
+        const tied = { rank: 1, date: '2024-01-01' }
+        const pagesData = [
+            doc('blog/post', tied),
+            doc('blog-archive', tied),
+            doc('blog old', tied),
+            doc('blog_old', tied),
+            doc('blogs', tied),
+            doc('docs/intro', tied),
+            doc('docs', tied),
+        ]
+        const expected = ['blog old', 'blog-archive', 'blog/post', 'blog_old', 'blogs', 'docs', 'docs/intro']
+
+        expect(ranked(pagesData, 'asc')).toEqual(expected)
+        expect(ranked(pagesData, 'desc')).toEqual(expected)
+        expect(ranked(pagesData.toReversed())).toEqual(expected)
+    })
+
     // Pinned, not wanted: see compareValues. Such a list depends on the order
     // the pages arrive in.
     it('depends on the order of the input when numbers and text mix under one key', () => {
