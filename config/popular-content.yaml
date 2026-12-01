@@ -1,5 +1,16 @@
+# Default configuration for @nera-static/plugin-popular-content.
+#
+# This file is documentation and a starting point. The plugin reads
+# config/popular-content.yaml from YOUR project root, not from this package:
+# copy this file there and edit it. Without the file the plugin collects
+# nothing.
+
+# One entry per list. `meta_property_name` is the frontmatter key that puts a
+# page into the list and orders it there by its value; the list is
+# app.popularContent.<meta_property_name>. `order` is asc (the default,
+# lowest value first) or desc (highest value first).
 properties:
-  - meta_property_name: is_popular
-    order: desc
-  - meta_property_name: is_home_teaser
-    order: desc
+    - meta_property_name: is_popular
+      order: desc
+    - meta_property_name: is_home_teaser
+      order: desc
