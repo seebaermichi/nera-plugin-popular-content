@@ -1,11 +1,11 @@
 import { getConfig } from '@nera-static/plugin-utils'
-import path from 'path'
+import path from 'node:path'
 
 export function getAppData(data) {
     // Read config inside the hook so edits are picked up without a restart and
     // tests can point at a temporary cwd.
     const config = getConfig(
-        path.resolve(process.cwd(), 'config/popular-content.yaml')
+        path.resolve(process.cwd(), 'config/popular-content.yaml'),
     )
 
     // Always hand back a complete app object with `popularContent` present.
@@ -28,7 +28,7 @@ export function getAppData(data) {
     config.properties.forEach(({ meta_property_name, order = 'asc' }) => {
         if (!meta_property_name) {
             console.warn(
-                '[Popular Content Plugin] meta_property_name is required for each property'
+                '[Popular Content Plugin] meta_property_name is required for each property',
             )
             return
         }

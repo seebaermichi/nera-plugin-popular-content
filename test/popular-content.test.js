@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { load } from 'cheerio'
+import { $ as load } from '@nera-static/test-utils'
 import pug from 'pug'
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import { fileURLToPath } from 'url'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getAppData } from '../index.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -83,10 +83,10 @@ describe('Popular Content plugin', () => {
             expect(result.popularContent.is_popular).toHaveLength(2)
             // config says desc, so highest number first
             expect(result.popularContent.is_popular[0].title).toBe(
-                'Popular Article 1'
+                'Popular Article 1',
             )
             expect(result.popularContent.is_popular[1].title).toBe(
-                'Popular Article 2'
+                'Popular Article 2',
             )
 
             const $1 = load(result.popularContent.is_popular[0].content)
@@ -128,7 +128,7 @@ describe('Popular Content plugin', () => {
             expect($('h1').text()).toBe('Test Content')
             expect($('p').text()).toBe('Some description')
             expect(result.popularContent.is_popular[0].description).toBe(
-                'A test description'
+                'A test description',
             )
         })
 
@@ -241,7 +241,7 @@ describe('Popular Content plugin', () => {
 
     describe('with a renamed meta_property_name', () => {
         beforeEach(() =>
-            writeConfig('properties:\n  - meta_property_name: featured\n    order: desc\n')
+            writeConfig('properties:\n  - meta_property_name: featured\n    order: desc\n'),
         )
 
         it('groups under the configured name', () => {
@@ -283,7 +283,7 @@ describe('Popular Content plugin', () => {
     // order for each input permutation. It must now be deterministic.
     describe('with non-numeric meta values', () => {
         beforeEach(() =>
-            writeConfig('properties:\n  - meta_property_name: rank\n    order: desc\n')
+            writeConfig('properties:\n  - meta_property_name: rank\n    order: desc\n'),
         )
 
         const pages = [
@@ -300,7 +300,7 @@ describe('Popular Content plugin', () => {
                     permutations([
                         ...arr.slice(0, i),
                         ...arr.slice(i + 1),
-                    ]).map((rest) => [item, ...rest])
+                    ]).map((rest) => [item, ...rest]),
                 )
 
         it('produces the same order regardless of input order', () => {
@@ -308,8 +308,8 @@ describe('Popular Content plugin', () => {
                 permutations(pages).map((p) =>
                     getAppData({ pagesData: p, app: {} })
                         .popularContent.rank.map((x) => x.title)
-                        .join('')
-                )
+                        .join(''),
+                ),
             )
 
             expect(orderings.size).toBe(1)
@@ -322,7 +322,7 @@ describe('Popular Content plugin', () => {
     // rather than left to the order pages happened to arrive in.
     describe('tie-breaking on equal values', () => {
         beforeEach(() =>
-            writeConfig('properties:\n  - meta_property_name: is_popular\n    order: desc\n')
+            writeConfig('properties:\n  - meta_property_name: is_popular\n    order: desc\n'),
         )
 
         it('breaks ties on createdAt, oldest first, independent of input order', () => {

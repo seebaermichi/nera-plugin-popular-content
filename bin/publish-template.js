@@ -1,18 +1,15 @@
 #!/usr/bin/env node
 
-import path from 'path'
-import { fileURLToPath } from 'url'
+import path from 'node:path'
 import { publishAllTemplates } from '@nera-static/plugin-utils'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const pluginName = 'plugin-popular-content'
-const sourceDir = path.resolve(__dirname, '../views/')
-const force = process.argv.includes('--force')
-
-const result = publishAllTemplates({
-    pluginName,
-    sourceDir,
-    force,
+// Copies the templates under views/ into the site's vendor folder: on a
+// themed site theme/views/vendor/plugin-popular-content/, else
+// views/vendor/…. An existing folder is left alone unless --force is passed.
+const published = publishAllTemplates({
+    pluginName: 'plugin-popular-content',
+    sourceDir: path.resolve(import.meta.dirname, '../views/'),
+    force: process.argv.includes('--force'),
 })
 
-process.exit(result ? 0 : 1)
+process.exit(published ? 0 : 1)
