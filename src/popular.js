@@ -1,75 +1,27 @@
 // What the plugin writes to `app`: one list of pages per configured
 // frontmatter key, each ordered by the value the pages give that key, then
-// by date, then by href. With values that are all numbers (or numeric text)
-// or all text, that order is a total one, so it never depends on the order
-// core hands the pages over in, which is the file system's. With numbers and
-// text mixed under one key it is not (see `compareValues`).
+// by date, then by href: the shared page order of plugin-utils (`byValue`,
+// `byOrderDate`). It is a total order, so it never depends on the order core
+// hands the pages over in, which is the file system's.
 //
 // Runs on Node 20 too: no API newer than that in here.
-import { byDate, pageDate, toDate } from '@nera-static/plugin-utils/dates'
-import { byHref, byString } from '@nera-static/plugin-utils/sort'
+import { byOrderDate } from '@nera-static/plugin-utils/dates'
+import { byValue } from '@nera-static/plugin-utils/sort'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
 
 /**
- * Compares two values of a frontmatter key, ascending. Numbers and whatever
- * `Number()` reads as one (`'10'`, `true` as 1, an empty value as 0) compare
- * as numbers, so 2 comes before 10. When one of the two is no number
- * (`high`), both compare as text, by character code: subtracting them would
- * be NaN, which leaves `Array.prototype.sort` without an order.
- *
- * Not transitive when the two kinds mix: `'9'` is before `'10'` (numbers),
- * `'10'` before `'1a'` and `'1a'` before `'9'` (text). Within one kind it is.
- *
- * @param {unknown} a
- * @param {unknown} b
- * @returns {number} negative, 0 or positive, for `Array.prototype.sort`
- */
-export function compareValues(a, b) {
-    const left = Number(a)
-    const right = Number(b)
-
-    if (Number.isNaN(left) || Number.isNaN(right)) return byString(String(a), String(b))
-    return left === right ? 0 : left - right
-}
-
-/**
- * A reader for the date that orders pages with the same value: the page's
- * published date (`date`, `datePublished`, `published`; see `pageDate`),
- * else `createdAt`, which core fills from the frontmatter or from the
- * file's birth time. Read as UTC when it names no offset, so the order is
- * the same on every machine. A page's date is read once per build, so a
- * value `pageDate` cannot read warns once, however many lists the page is in.
- *
- * @param {{ warn?: (message: string) => void }} [options] where warnings go
- * @returns {(meta: object) => Date | null} `null` for a page without a usable date
- */
-export function tieDates({ warn } = {}) {
-    const dates = new Map()
-
-    return (meta) => {
-        if (!dates.has(meta)) dates.set(meta, pageDate(meta, 'published', { warn }) ?? toDate(meta.createdAt))
-        return dates.get(meta)
-    }
-}
-
-/**
  * The comparator for the pages of one list: by the value under `name`, in
- * the direction `order`; among equal values the older page first, pages
- * without a usable date last, whatever the direction; then by href. A
- * page's date is read only when it decides, so a date nothing is ordered
- * by never warns.
+ * the direction `order` (numbers first, then text, a page with an empty
+ * value last in both directions); among equal values `byPageOrder` decides.
  *
  * @param {{ meta_property_name: string, order: 'asc' | 'desc' }} property one entry of the config
- * @param {(meta: object) => Date | null} dateOf see `tieDates`
+ * @param {(a: { meta: object }, b: { meta: object }) => number} byPageOrder the tie-break, one `byOrderDate` per build
  * @returns {(a: { meta: object }, b: { meta: object }) => number}
  */
-export function byValue({ meta_property_name: name, order }, dateOf) {
-    const direction = order === 'desc' ? -1 : 1
-    const byTieDate = byDate((page) => dateOf(page.meta))
+export function byProperty({ meta_property_name: name, order }, byPageOrder) {
+    const byKey = byValue((page) => page.meta[name], { descending: order === 'desc' })
 
-    return (a, b) => (
-        direction * compareValues(a.meta[name], b.meta[name]) || byTieDate(a, b) || byHref(a, b)
-    )
+    return (a, b) => byKey(a, b) || byPageOrder(a, b)
 }
 
 // A page is in the list of every key its frontmatter sets, whatever the
@@ -89,10 +41,13 @@ const hasKey = (page, name) => (
  * @returns {{ popularContent: Record<string, object[]>, popularContentProperties: string[] }}
  */
 export function popularLists(pagesData, config, { warn } = {}) {
-    const dateOf = tieDates({ warn })
+    // One comparator per build: it reads each page's date once, so a page
+    // warns once, however many lists it is in. The date stays oldest first
+    // in both directions.
+    const byPageOrder = byOrderDate({ warn })
     const lists = config.properties.map((property) => {
         const name = property.meta_property_name
-        const pages = pagesData.filter((page) => hasKey(page, name)).sort(byValue(property, dateOf))
+        const pages = pagesData.filter((page) => hasKey(page, name)).sort(byProperty(property, byPageOrder))
 
         return [name, pages.map(({ meta, content }) => ({ ...meta, content }))]
     })

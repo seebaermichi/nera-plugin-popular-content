@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { byValue, compareValues, popularLists, tieDates } from '../src/popular.js'
+import { byProperty, popularLists } from '../src/popular.js'
 import { doc, permutations, titles } from './helpers.js'
 
 const DATE_HINT = 'expected a date like 2026-10-01 or 2026-10-01T09:30:00Z'
@@ -23,39 +23,6 @@ const orders = (pagesData, order = 'asc') => (
 
 afterEach(() => {
     vi.unstubAllEnvs()
-})
-
-describe('compareValues', () => {
-    it('compares numbers and numeric text as numbers', () => {
-        expect(compareValues(2, 10)).toBeLessThan(0)
-        expect(compareValues('10', '2')).toBeGreaterThan(0)
-        expect(compareValues('10', 10)).toBe(0)
-        expect(compareValues(1.5, 1)).toBeGreaterThan(0)
-    })
-
-    it('reads true as 1 and false or an empty value as 0, as Number() does', () => {
-        expect(compareValues(true, 1)).toBe(0)
-        expect(compareValues(false, 0)).toBe(0)
-        expect(compareValues(null, 0)).toBe(0)
-        expect(compareValues('', 0)).toBe(0)
-        expect(compareValues(true, false)).toBeGreaterThan(0)
-    })
-
-    it('compares as text, by character code, when one of the two is no number', () => {
-        expect(compareValues('high', 'low')).toBeLessThan(0)
-        expect(compareValues('10', 'a')).toBeLessThan(0)
-        expect(compareValues('Zed', 'alpha')).toBeLessThan(0)
-        expect(compareValues('zebra', 'ärger')).toBeLessThan(0)
-        expect(compareValues('a-b', 'a_b')).toBeLessThan(0)
-        expect(compareValues('same', 'same')).toBe(0)
-    })
-
-    // Pinned, not wanted: numbers and text under one key have no single order.
-    it('is not transitive when numbers and text mix', () => {
-        expect(compareValues('9', '10')).toBeLessThan(0)
-        expect(compareValues('10', '1a')).toBeLessThan(0)
-        expect(compareValues('1a', '9')).toBeLessThan(0)
-    })
 })
 
 describe('popularLists', () => {
@@ -109,12 +76,26 @@ describe('popularLists', () => {
         expect(ranked(pagesData)).toEqual(['b', 'a', 'c'])
     })
 
+    it('reads true as 1 and false as 0', () => {
+        const pagesData = [doc('a', { rank: true }), doc('b', { rank: 0.5 }), doc('c', { rank: false })]
+
+        expect(ranked(pagesData)).toEqual(['c', 'b', 'a'])
+    })
+
     // A key that is set counts, whatever its value: only a page without the
     // key is left out.
     it('lists a page whose key is false or empty too', () => {
         const pagesData = [doc('a', { rank: 2 }), doc('b', { rank: false }), doc('c', { rank: null }), doc('d', { rank: true })]
 
         expect(ranked(pagesData, 'desc')).toEqual(['a', 'd', 'b', 'c'])
+    })
+
+    // 3.2.3 counted an empty value as 0.
+    it('puts a page with an empty value last, in both directions', () => {
+        const pagesData = [doc('a', { rank: 1 }), doc('b', { rank: null }), doc('c', { rank: 0 }), doc('d', { rank: -1 })]
+
+        expect(ranked(pagesData, 'asc')).toEqual(['d', 'c', 'a', 'b'])
+        expect(ranked(pagesData, 'desc')).toEqual(['a', 'c', 'd', 'b'])
     })
 
     it('lists a page without a layout too', () => {
@@ -225,7 +206,7 @@ describe('the order of a list', () => {
         expect(warnings).toEqual([`/odd.html: ignoring date "October 1, 2023", ${DATE_HINT}`])
     })
 
-    it('puts a page whose createdAt is no date last, silently', () => {
+    it('puts a page whose createdAt is no date last and warns about it, but not about null', () => {
         const pagesData = [
             doc('odd', { rank: 1, createdAt: 'soon' }),
             doc('none', { rank: 1, createdAt: null }),
@@ -235,7 +216,10 @@ describe('the order of a list', () => {
         const { popularContent, warnings } = lists(pagesData, ['rank'])
 
         expect(titles(popularContent.rank)).toEqual(['a', 'none', 'number', 'odd'])
-        expect(warnings).toEqual([])
+        expect(warnings).toEqual([
+            `/odd.html: ignoring createdAt "soon", ${DATE_HINT}`,
+            `/number.html: ignoring createdAt 1704067200000, ${DATE_HINT}`,
+        ])
     })
 
     it('does not read a date that decides nothing', () => {
@@ -250,7 +234,7 @@ describe('the order of a list', () => {
         expect(lists(pagesData, ['first'], ['second']).warnings).toEqual([`/a.html: ignoring date "soon", ${DATE_HINT}`])
     })
 
-    it('warns about a boolean published and orders the page by createdAt', () => {
+    it('orders a page with a boolean published by createdAt, without a warning', () => {
         const pagesData = [
             doc('flagged', { rank: 1, published: true, createdAt: '2024-01-01' }),
             doc('dated', { rank: 1, published: false, date: '2024-02-01' }),
@@ -258,7 +242,7 @@ describe('the order of a list', () => {
         const { popularContent, warnings } = lists(pagesData, ['rank'])
 
         expect(titles(popularContent.rank)).toEqual(['flagged', 'dated'])
-        expect(warnings).toEqual([`/flagged.html: ignoring published true, ${DATE_HINT}`])
+        expect(warnings).toEqual([])
     })
 
     it('orders pages that tie on value and date by href, for every order of the input', () => {
@@ -295,44 +279,29 @@ describe('the order of a list', () => {
         expect(ranked(pagesData.toReversed())).toEqual(expected)
     })
 
-    // Pinned, not wanted: see compareValues. Such a list depends on the order
-    // the pages arrive in.
-    it('depends on the order of the input when numbers and text mix under one key', () => {
-        const pagesData = [doc('a', { rank: '10' }), doc('b', { rank: '9' }), doc('c', { rank: '1a' })]
+    it('puts numbers before text, in one order for every order of the input', () => {
+        const pagesData = [doc('a', { rank: '10' }), doc('b', { rank: '9' }), doc('c', { rank: '1a' }), doc('d', { rank: '#one' })]
 
-        expect(orders(pagesData).length).toBeGreaterThan(1)
+        expect(orders(pagesData, 'asc')).toEqual(['b a d c'])
+        expect(orders(pagesData, 'desc')).toEqual(['c d a b'])
+    })
+
+    it('puts true before text, as the number 1', () => {
+        const pagesData = [doc('a', { rank: 'apple' }), doc('b', { rank: 'go' }), doc('c', { rank: true })]
+
+        expect(orders(pagesData)).toEqual(['c a b'])
     })
 })
 
-describe('byValue', () => {
-    it('reads the dates through the reader it is given', () => {
-        const read = []
-        const dateOf = (meta) => {
-            read.push(meta.title)
-            return null
-        }
+describe('byProperty', () => {
+    it('asks the tie-break only when the values are equal', () => {
+        const byPageOrder = vi.fn(() => -1)
         const [a, b, c] = [doc('a', { rank: 1 }), doc('b', { rank: 1 }), doc('c', { rank: 2 })]
-        const compare = byValue(property('rank', 'desc'), dateOf)
+        const compare = byProperty(property('rank', 'desc'), byPageOrder)
 
         expect(compare(a, c)).toBeGreaterThan(0)
-        expect(read).toEqual([])
-        expect(compare(a, b)).toBeLessThan(0)
-        expect(read).toEqual(['a', 'b'])
-    })
-})
-
-describe('tieDates', () => {
-    it('reads each page once', () => {
-        const warn = vi.fn()
-        const dateOf = tieDates({ warn })
-        const meta = { href: '/a.html', date: 'soon', createdAt: '2024-01-01' }
-
-        expect(dateOf(meta)).toEqual(new Date('2024-01-01T00:00:00Z'))
-        expect(dateOf(meta)).toEqual(new Date('2024-01-01T00:00:00Z'))
-        expect(warn).toHaveBeenCalledTimes(1)
-    })
-
-    it('gives null for a page without a usable date', () => {
-        expect(tieDates()({ href: '/a.html' })).toBeNull()
+        expect(byPageOrder).not.toHaveBeenCalled()
+        expect(compare(a, b)).toBe(-1)
+        expect(byPageOrder).toHaveBeenCalledWith(a, b)
     })
 })
