@@ -108,7 +108,7 @@ It names the two keys the shipped templates render. With another name, tell the 
 
 ## Which pages are in a list
 
-Every page whose frontmatter **sets the key** is in the list, whatever the value: `is_popular: false` and an empty `is_popular:` count too, and sort like `0`. To keep a page out, remove the key.
+Every page whose frontmatter **sets the key** is in the list, whatever the value: `is_popular: false` and an empty `is_popular:` count too: `false` sorts like `0`, an empty key after every value, in both directions. To keep a page out, remove the key.
 
 A page without a `layout` is listed as well, although Nera writes no file for it: its `content` is there for your own markup, but the shipped templates link to its `href`, which leads nowhere. Do not mark such pages for a list you render with the shipped templates.
 
@@ -126,9 +126,9 @@ plugin-order:
 2.  Pages with the same value: the **oldest first** (see [Dates](#dates)), in both directions. Pages without a date the plugin can read come after the dated ones.
 3.  What is still equal is ordered by `href`, so by file name.
 
-The order depends neither on the time zone nor on the language setting of the machine that builds. It is also the same for every order in which the files are read from disk, with one exception: a key that mixes numbers and text (see below).
+The order depends neither on the time zone nor on the language setting of the machine that builds. It is also the same for every order in which the files are read from disk. The rule is the one every Nera plugin that orders pages uses, from `@nera-static/plugin-utils`.
 
-The value is normally a number. Numbers and numeric text such as `'10'` compare as numbers, so `2` sorts before `10`; `true` counts as `1`, `false` and an empty value as `0`. When one of two values is no number (`is_popular: high`), the two compare as text, which sorts `10` before `2`. **Do not mix the two styles under one key.** Together they can contradict each other: `9` comes before `10` as numbers, but `10` before `1a` and `1a` before `9` as text. With such values there is no single order, and the list then depends on the order in which the files are read from disk, which can differ between machines. A key whose values are all numbers, or all text, does not have this problem.
+The value is normally a number. Numbers and numeric text such as `'10'` compare as numbers, so `2` sorts before `10`; `true` counts as `1`, `false` as `0`. Text (`is_popular: high`) compares as text. Under a key that mixes the two, every number comes first, by size, then the text (with `order: desc` the text first, then the numbers from the highest). A page whose key is empty (`is_popular:`) comes after all the others, in both directions.
 
 Text values and the `href` compare character by character by their code: digits before capitals, capitals before lowercase letters, `-` before `_`, and letters such as `ü` after `z`. Lowercase letters, digits and hyphens sort as you expect.
 
@@ -138,7 +138,7 @@ The date that orders pages with the same value is the first of these frontmatter
 
 Write a date as `2026-10-01`, or with a time as `2026-10-01 09:30` or `2026-10-01T09:30:00+02:00`. A time without an offset is read as UTC. Any other form (`1.10.2026`, `October 1, 2026`, `2026/10/01`), a number and a day that does not exist (`2026-02-30` in quotes) are no date: the page is ordered as one without a date, and the build prints a [warning](#️-warnings) when that date would have decided the order. The same goes for an offset without a colon (`+0200`, write `+02:00`), a lowercase `t` or `z`, and a year alone.
 
-`published` is read as a date. If your site uses it as a flag (`published: true`), see [Warnings](#️-warnings).
+`published` is read as a date, but `published: true` and `published: false` are skipped without a warning, so a site that uses it as a flag is fine: such a page is ordered by its other keys, else by `createdAt`.
 
 ## Renamed keys
 
@@ -279,17 +279,10 @@ Each problem prints one line and the build goes on:
 ⚠️ plugin-popular-content: config/popular-content.yaml: ignoring unknown key properties[0]."direction"
 ⚠️ plugin-popular-content: config/popular-content.yaml: expected a mapping at the top level, using defaults
 ⚠️ plugin-popular-content: /blog/post.html: ignoring date "1.10.2026", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
+⚠️ plugin-popular-content: /blog/post.html: ignoring createdAt "soon", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
 ```
 
-`properties[0]` is the first entry of the list, `properties[1]` the second. The last line names the page whose frontmatter holds the date. It appears once per page and build, and only when the plugin needs that page's date: when another page of the same list has the same value. The page is then ordered after the dated ones, unless another of its keys holds a date. A `createdAt` that is no date prints nothing; the page counts as one without a date.
-
-**`published` as a flag.** The plugin reads `published` as a date, like the feed, sitemap and structured-data plugins. A page with `published: true` or `published: false` and neither a `date` nor a `datePublished` therefore warns, under the same condition as above:
-
-```text
-⚠️ plugin-popular-content: /blog/post.html: ignoring published true, expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
-```
-
-The order is not affected: the page is ordered by `createdAt`. The plugin has no switch for this warning. It does not appear for a page with a `date`, when the pages of a list all have different values, or when the flag has another name, such as `draft`.
+`properties[0]` is the first entry of the list, `properties[1]` the second. The last two lines name the page whose frontmatter holds the date. Each appears once per page and build, and only when the plugin needs that page's date: when another page of the same list has the same value. The page is then ordered after the dated ones, unless another of its keys holds a date. A `createdAt` warns only when no other key holds a date; `true` or `false` under `date`, `datePublished` or `published` print nothing. `date: true` is the exception: Nera copies it into `createdAt`, so it warns as `ignoring createdAt true`.
 
 A `config/popular-content.yaml` that is no valid YAML stops the build with the parser's message.
 
@@ -297,7 +290,7 @@ A `config/popular-content.yaml` that is no valid YAML stops the build with the p
 
 -   **Nera**: v4.1.0 or later (the engine is `@nera-static/core` since 4.9; before that it was the cloned generator). The plugin uses nothing above the 4.x line. `config/plugin-order.yaml`, for [running the plugin last](#which-pages-are-in-a-list), is read from v4.2.0; the root-absolute `include /vendor/…` needs v4.3.0 or later; the `theme/` folder layout of the examples, what `nera new` scaffolds, needs v4.6.0 or later.
 -   **Node.js**: 22.12.0 or later is what the package declares (`engines`) and is tested on, the same floor as `@nera-static/core` since 4.17.0. The code still runs on Node 20 (20.19 and 20.20 were run; the publish command needs 20.11 or later), so a site on an older core and Node 20 keeps building; `npm install` prints an `EBADENGINE` warning there. Node 20 is past its end of life and not tested any more, so do not count on it for later releases.
--   **`@nera-static/plugin-utils`**: `^1.10.0`, which brings the shared config reader, logger, dates and sort order.
+-   **`@nera-static/plugin-utils`**: `^1.11.0`, which brings the shared config reader, logger, dates and page order.
 -   **Plugin API**: `getAppData()` writes `app.popularContent` and `app.popularContentProperties`.
 
 ## 🧪 Development

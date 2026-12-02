@@ -245,6 +245,19 @@ describe('the order of a list', () => {
         expect(warnings).toEqual([])
     })
 
+    // Core copies `date: true` into `createdAt`, so the page reaches the
+    // plugin with `createdAt: true`.
+    it('warns about date true under createdAt and puts the page last', () => {
+        const pagesData = [
+            doc('flag', { rank: 1, date: true, createdAt: true }),
+            doc('dated', { rank: 1, date: '2024-01-01' }),
+        ]
+        const { popularContent, warnings } = lists(pagesData, ['rank'])
+
+        expect(titles(popularContent.rank)).toEqual(['dated', 'flag'])
+        expect(warnings).toEqual([`/flag.html: ignoring createdAt true, ${DATE_HINT}`])
+    })
+
     it('orders pages that tie on value and date by href, for every order of the input', () => {
         const pagesData = [
             doc('b', { rank: 1, date: '2024-01-01' }),
